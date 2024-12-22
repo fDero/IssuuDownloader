@@ -45,23 +45,32 @@ class IssuuDownloader:
         self._log(f"Content: {response.content}")
         self._log(f"Headers: {response.headers}")
         json_response = json.loads(response.content)
-        if json_response['status'] != "succeeded":
-            return None
         return json_response
+
+    def _error_while_downloading(self, document_url):
+        self._log(f"!!ERROR!! file cannot be converted to pdf")
+        print(f">> ERROR: FILE CANNOT BE CONVERTED TO PDF ({document_url})")
+        print(">> (KEEPING THE THREAD ALIVE)")
 
     def _download_issuu_document_as_pdf_via_third_party_server(self, document_url, document_name, download_path):
         prepared_pdf_conversion = self._prepare_issuu_document_online_pdf_conversion_via_third_party_server(document_url)
         if 'outputFile' in prepared_pdf_conversion:
             return prepared_pdf_conversion['outputFile']
         task_id = prepared_pdf_conversion['id']
-        while True:
+        conversion_outcome = None
+        attempts = 0
+        while conversion_outcome is None or conversion_outcome['status'] != 'succeeded':
             time.sleep(1)
             conversion_outcome = self._attempt_issuu_document_online_pdf_conversion_via_third_party_server(task_id)
-            if conversion_outcome is not None:
+            if conversion_outcome['status'] == 'failed':
+                attempts += 1
+            if ++attempts == 3:
+                self._error_while_downloading(document_url)
                 break
-        converted_pdf_file_url = conversion_outcome['outputFile']
-        self._store_file_on_disk(converted_pdf_file_url, download_path)
-        self._file_downloaded_callback(document_url, document_name)
+        else:
+            converted_pdf_file_url = conversion_outcome['outputFile']
+            self._store_file_on_disk(converted_pdf_file_url, download_path)
+            self._file_downloaded_callback(document_url, document_name)
 
     def download_issuu_document_as_pdf(self, document_url, document_name, download_path):
         self._download_issuu_document_as_pdf_via_third_party_server(document_url, document_name, download_path)
