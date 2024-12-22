@@ -30,8 +30,7 @@ class IssuuFetcher:
         contents = {}
         for elem in elements:
             full_document_url = 'https://issuu.com' + elem.get('href')
-            document_id = self.fetch_document_id(full_document_url)
-            full_document_name = f"{elem.text} ({document_id})"
+            full_document_name = f"{elem.text} ({full_document_url})"
             contents[full_document_name] = full_document_url
         self._log(f"Extracted {len(contents)} elements from {len(elements)} elements")
         return contents
