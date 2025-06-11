@@ -1,7 +1,7 @@
 import threading
-import time
 import string
 import os
+from colorama import *
 from .downloader import *
 from .fetcher import *
 
@@ -19,7 +19,7 @@ class IssuuDownloadingManager:
         self._threads = {}
 
     def estimate_number_of_documents_in_issuu_page(self, issuu_page_url):
-        print(">> Estimating total workload")
+        print(f"{Fore.YELLOW}>> Estimating total workload{Style.RESET_ALL}")
         fetcher = IssuuFetcher(self._logging_callback)
         issuu_page_url_first_page = issuu_page_url + "/1"
         contents = fetcher.fetch_filter_and_extract_contents_from_issuu_page(issuu_page_url_first_page)
@@ -36,18 +36,23 @@ class IssuuDownloadingManager:
         last_page_contents = fetcher.fetch_filter_and_extract_contents_from_issuu_page(issuu_page_url_last_page)
         last_page_contents_count = len(last_page_contents)
         estimated_contents_count += last_page_contents_count
-        print(">> Estimated total number of documents in issuu page: " + str(estimated_contents_count))
+        print(f"{Fore.YELLOW}>> Estimated total number of documents in issuu page: {estimated_contents_count}{Style.RESET_ALL}")
         return estimated_contents_count
 
     def _file_downloaded_callback(self, document_url, document_name):
-        self._downloaded_so_far[document_name] = document_url
+        self._downloaded_so_far[document_url] = f"{document_name} :: OK"
         percentage = int(len(self._downloaded_so_far) / self._estimated_file_count * 100)
-        print(f"[{percentage}%]\t Downloaded {document_name}")
+        print(f"{Fore.GREEN}[{percentage}%]\t Downloaded {document_name}{Style.RESET_ALL}")
+
+    def _file_download_error_callback(self, document_url, error_description):
+        self._downloaded_so_far[document_url] = error_description
+        percentage = int(len(self._downloaded_so_far) / self._estimated_file_count * 100)
+        print(f"{Fore.RED}[{percentage}%]\t Skipping {document_url} because download failed: {error_description}{Style.RESET_ALL}")
 
     def _file_skipped_callback(self, document_url, document_name):
         self._downloaded_so_far[document_name] = document_url
         percentage = int(len(self._downloaded_so_far) / self._estimated_file_count * 100)
-        print(f"[{percentage}%]\t Cached {document_name}")
+        print(f"{Fore.CYAN}[{percentage}%]\t Cached {document_name}{Style.RESET_ALL}")
 
     def _format_file_name(self, non_formatted_filename):
         try:
@@ -72,7 +77,7 @@ class IssuuDownloadingManager:
         while first_time or len(fetched_contents) > 0:
             first_time = False
             fetcher = IssuuFetcher(self._logging_callback)
-            downloader = IssuuDownloader(self._logging_callback, self._file_downloaded_callback)
+            downloader = IssuuDownloader(self._logging_callback, self._file_downloaded_callback, self._file_download_error_callback)
             page_url = f"{self._page_url}/{page_index}"
             fetched_contents = fetcher.fetch_filter_and_extract_contents_from_issuu_page(page_url)
             self._logging_callback(str(len(fetched_contents.items())))
@@ -90,7 +95,7 @@ class IssuuDownloadingManager:
         print(">> One thread finished execution")
 
     def download_every_issuu_document(self, download_path):
-        print(f">> Launching multiple downloading threads: {self._number_of_threads}")
+        print(f"{Fore.YELLOW}>> Launching multiple downloading threads: {self._number_of_threads}{Style.RESET_ALL}")
         with self._lock:
             for i in range(self._number_of_threads):
                 thread_index = i + 1

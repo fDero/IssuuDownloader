@@ -3,13 +3,16 @@ from .utils import *
 
 
 class IssuuDownloader:
-    def __init__(self, logging_callback=None, file_downloaded_callback=None):
+    def __init__(self, logging_callback=None, file_downloaded_callback=None, error_callback=None):
+        if error_callback is None:
+            error_callback = error_callback
         if logging_callback is None:
             logging_callback = print
         if file_downloaded_callback is None:
             file_downloaded_callback = \
                 lambda document_url, document_name: (
                     print(f"File downloaded: {document_name}({document_url})"))
+        self._file_downloading_error_callback = error_callback
         self._log = logging_callback
         self._file_downloaded_callback = file_downloaded_callback
 
@@ -22,9 +25,7 @@ class IssuuDownloader:
                     file.write(chunk)
             self._log(f"file downloaded successfully to {output_path}")
         except (OSError, PermissionError):
-            self._log(f"!!ERROR!! file cannot be written on disk")
-            print(">> ERROR: FILE CANNOT BE WRITTEN ON DISK")
-            print(">> (KEEPING THE THREAD ALIVE)")
+            self._error_while_storing_on_disk(url)
 
     def _prepare_issuu_document_online_pdf_conversion_via_third_party_server(self, document_url):
         payload = {"url": document_url}
@@ -47,10 +48,13 @@ class IssuuDownloader:
         json_response = json.loads(response.content)
         return json_response
 
-    def _error_while_downloading(self, document_url):
-        self._log(f"!!ERROR!! file cannot be converted to pdf")
-        print(f">> ERROR: FILE CANNOT BE CONVERTED TO PDF ({document_url})")
-        print(">> (KEEPING THE THREAD ALIVE)")
+    def _error_while_converting_to_pdf(self, document_url):
+        self._log(f"!!ERROR!! file cannot be converted to pdf: {document_url}")
+        self._file_downloading_error_callback("ERROR: FILE CANNOT BE CONVERTED TO PDF", document_url)
+
+    def _error_while_storing_on_disk(self, document_url):
+        self._log(f"!!ERROR!! file cannot be written on disk: {document_url}")
+        self._file_downloading_error_callback("ERROR: FILE CANNOT BE WRITTEN TO DISK", document_url)
 
     def _download_issuu_document_as_pdf_via_third_party_server(self, document_url, document_name, download_path):
         prepared_pdf_conversion = self._prepare_issuu_document_online_pdf_conversion_via_third_party_server(document_url)
@@ -65,7 +69,7 @@ class IssuuDownloader:
             if conversion_outcome['status'] == 'failed':
                 attempts += 1
             if ++attempts == 3:
-                self._error_while_downloading(document_url)
+                self._error_while_converting_to_pdf(document_url)
                 break
         else:
             converted_pdf_file_url = conversion_outcome['outputFile']
