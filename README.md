@@ -11,9 +11,10 @@ and [diblassio](https://issuu.com/diblassio). I decided to automate the process 
 than exploiting existing web-APIs and creating this simple python package.
 
 ### How can I install it?
-Right now the project is not hosted on [PyPI](https://pypi.org) yet, but you can download a pip-compatible
-package from the [releases section](https://github.com/fDero/IssuuDownloader/releases). Once such
-package is downloaded, you can install it using either `pip` or `pipx`
+You can download the latest version from pip running the following command: 
+```bash
+$ pipx install issuudownloader
+```
 
 If you want to build the package from source, use `hatch` (can be installed with `pip` or `pipx` itself)
 to create the package locally in the `dist` folder.
